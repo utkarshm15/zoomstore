@@ -3,7 +3,7 @@ package resp
 import (
 	"errors"
 	"fmt"
-	"net"
+	"io"
 
 	"github.com/utkarshm15/zoomstore/internal/types"
 )
@@ -116,7 +116,7 @@ func readArray(buff []byte) ([]interface{}, int) {
 }
 
 
-func EvaluateAndRespond(command *types.Command, conn net.Conn) error{
+func EvaluateAndRespond(command *types.Command, conn io.ReadWriter) error{
 	switch command.Cmd{
 	case "PING" :
 		return evaluatePing(command.Args,conn)
@@ -125,7 +125,7 @@ func EvaluateAndRespond(command *types.Command, conn net.Conn) error{
 	}
 }
 
-func evaluatePing(args []string,conn net.Conn) error{
+func evaluatePing(args []string,conn io.ReadWriter) error{
 	if len(args) >=2{
 		return errors.New("ERR wrong number of arguments for 'ping' command")
 	}
@@ -154,7 +154,7 @@ func encode(val interface{}, isSimple bool) []byte{
 	return nil
 }
 
-func RespondError(err error,conn net.Conn) error{
+func RespondError(err error,conn io.ReadWriter) error{
 	_,er := conn.Write([]byte(fmt.Sprintf("-%s\r\n",err.Error())))
 	return  er
 }
