@@ -2,11 +2,9 @@ package resp
 
 import (
 	"errors"
-	"fmt"
-	"io"
+	)
 
-	"github.com/utkarshm15/zoomstore/internal/types"
-)
+
 
 func Decode(buff []byte) (interface{}, int, error) {
 	if len(buff) == 0 {
@@ -115,46 +113,3 @@ func readArray(buff []byte) ([]interface{}, int) {
 
 }
 
-
-func EvaluateAndRespond(command *types.Command, conn io.ReadWriter) error{
-	switch command.Cmd{
-	case "PING" :
-		return evaluatePing(command.Args,conn)
-	default :
-		return evaluatePing(command.Args,conn)
-	}
-}
-
-func evaluatePing(args []string,conn io.ReadWriter) error{
-	if len(args) >=2{
-		return errors.New("ERR wrong number of arguments for 'ping' command")
-	}
-	
-	var b []byte
-	
-	if len(args)==0{
-		b = encode("PONG",true)
-	}else{
-		b = encode(args[0],false)
-	}
-
-	_,err := conn.Write(b)
-
-	return  err
-}
-
-func encode(val interface{}, isSimple bool) []byte{
-	switch v := val.(type){
-	case string :
-		if isSimple{
-			return []byte(fmt.Sprintf("+%s\r\n",v))		
-		}
-		return []byte(fmt.Sprintf("$%d\r\n%s\r\n",len(v),v))
-	}
-	return nil
-}
-
-func RespondError(err error,conn io.ReadWriter) error{
-	_,er := conn.Write([]byte(fmt.Sprintf("-%s\r\n",err.Error())))
-	return  er
-}

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/utkarshm15/zoomstore/internal/comm"
+	"github.com/utkarshm15/zoomstore/internal/eval"
 	"github.com/utkarshm15/zoomstore/internal/resp"
 	"github.com/utkarshm15/zoomstore/internal/types"
 	"golang.org/x/sys/unix"
@@ -31,7 +32,7 @@ func RunAsyncServer() error {
 		return err
 	}
 
-	ip4 := net.ParseIP("0.0.0.0")
+	ip4 := net.ParseIP("127.0.0.1")
 
 	if err := unix.Bind(serverFD,&unix.SockaddrInet4{
 		Port: 7689,
@@ -49,6 +50,8 @@ func RunAsyncServer() error {
 	if err!=nil {
 		return  err
 	}
+
+	defer unix.Close(epollFd)
 
 	serverEvent := unix.EpollEvent{
 		Fd: int32(serverFD),
@@ -74,6 +77,8 @@ func RunAsyncServer() error {
 					return err
 				}
 
+				defer unix.Close(clientFd)
+
 				if err:=unix.SetNonblock(clientFd,true);err!=nil{
 					return err
 				}
@@ -97,7 +102,11 @@ func RunAsyncServer() error {
 					return err
 				}
 
-				err = resp.EvaluateAndRespond(cmd,comm)
+				err = eval.EvaluateAndRespond(cmd,comm)
+
+				if err!=nil{
+					eval.RespondError(err,comm)
+				}
 			}
 		}
 	}
