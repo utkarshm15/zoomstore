@@ -6,10 +6,12 @@ import (
 	"io"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/utkarshm15/zoomstore/internal/comm"
 	"github.com/utkarshm15/zoomstore/internal/eval"
 	"github.com/utkarshm15/zoomstore/internal/resp"
+	"github.com/utkarshm15/zoomstore/internal/store"
 	"github.com/utkarshm15/zoomstore/internal/types"
 	"golang.org/x/sys/unix"
 )
@@ -17,6 +19,11 @@ import (
 
 
 func RunAsyncServer() error {
+
+	cronFrequency := time.Second
+
+	lastExecutedCronTime := time.Now()
+
 	max_clients := 2000
 
 	events := make([]unix.EpollEvent, max_clients)
@@ -63,6 +70,12 @@ func RunAsyncServer() error {
 	}
 
 	for{
+
+		if time.Now().After(lastExecutedCronTime.Add(cronFrequency)){
+			store.ActiveDelete()
+			lastExecutedCronTime = time.Now()
+		}
+
 		nevents,err := unix.EpollWait(epollFd,events,-1)
 
 		if(err!=nil){

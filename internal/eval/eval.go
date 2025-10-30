@@ -24,6 +24,10 @@ func EvaluateAndRespond(command *types.Command, conn io.ReadWriter) error {
 		return evaluateGet(command.Args, conn)
 	case "TTL", "ttl":
 		return evaluateTtl(command.Args, conn)
+	case "EXPIRE", "expire":
+		return evaluateExpire(command.Args, conn)
+	case "DEL", "del":
+		return evaluateDelete(command.Args, conn)
 	default:
 		return evaluatePing(command.Args, conn)
 	}
@@ -54,7 +58,7 @@ func encode(val interface{}, isSimple bool) []byte {
 			return []byte(fmt.Sprintf("+%s\r\n", v))
 		}
 		return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(v), v))
-	case int64:
+	case int,int8,int16,int32,int64:
 		return []byte(fmt.Sprintf(":%d\r\n", v))
 	}
 	return nil
@@ -80,7 +84,7 @@ func evaluateSet(args []string, conn io.ReadWriter) error {
 		if err != nil {
 			return errors.New("invalid value type")
 		}
-		store.Put(args[0], args[1], t*1000)
+		store.Put(args[0], args[1], t)
 		b = encode("OK", true)
 	} else {
 		return errors.New("invalid value type")
@@ -125,3 +129,40 @@ func evaluateTtl(args []string, conn io.ReadWriter) error {
 
 	return err
 }
+
+func evaluateDelete(args []string, conn io.ReadWriter) error{
+	if len(args) < 1  {
+		return errors.New("ERR wrong number of arguments for 'delete' command")
+	}
+
+	var b []byte
+	deleted :=0
+	for _,arg := range args{
+		deleted += store.Delete(arg)
+	}
+
+	b = encode(deleted, false)
+
+	_, err := conn.Write(b)
+
+	return err
+}
+
+func evaluateExpire(args []string, conn io.ReadWriter) error{
+	if len(args) < 2 || len(args) > 2  {
+		return errors.New("ERR wrong number of arguments for 'expire' command")
+	}
+
+	var b []byte
+	t,err := strconv.ParseInt(args[1],10,64)
+	if err!=nil {
+		return err
+	}
+	val := store.SetExpiry(args[0],t)
+
+	b = encode(val, false)
+
+	_, err = conn.Write(b)
+
+	return err
+} 
